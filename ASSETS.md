@@ -84,3 +84,8 @@ Ponelos en `public/video/` y escribí las rutas (por ejemplo `video/arrival-desk
 1. **3D (recomendado):** un modelo licenciado de alta calidad, renderizado en Blender (Cycles) o Unreal con fondo transparente, usando una cámara que copie la perspectiva del techo. Exportar una secuencia PNG con alfa y codificar:
    `ffmpeg -framerate 30 -i f_%04d.png -c:v libvpx-vp9 -pix_fmt yuva420p -b:v 3M -an arrival-desktop.webm`
 2. **Video filmado:** grabar el auto entrando al estudio real con la cámara fija, recortarlo con rotoscopia y exportar con alfa. Lleva más trabajo de post.
+
+## Ajustes finales (frenado del video y reflejos)
+
+- `public/video/arrival.mp4` / `arrival.webm` (10 s): generados con `tools/video-settle.py` a partir de la salida de `tools/video-arrival.py`. Hasta los 4,5 s el clip corre a velocidad normal; después la reproducción desacelera de forma continua (cuadros intermedios por flujo óptico) y se detiene exactamente en el último cuadro original, así las ruedas frenan junto con el auto y el cuadro estacionado queda quieto. `arrival-final.webp` y `arrival-poster.webp` no cambian.
+- `public/img/limpieza/clean.webp`: reflejos corregidos con `tools/clean-highlights.py` a partir del render original. Separa la pintura (negro con el sombreado de las curvas) de la capa de reflejo y solo modifica esta última: ~50 % menos intensidad en capot, parabrisas, techo y guardabarros superiores, líneas más finas y de borde suave, sin halo difuso. El lateral y las llantas casi no se tocan. El reflejo móvil del canvas (`CleanReveal.tsx`) también es más suave.

@@ -11,7 +11,7 @@ const loadImg = (src: string) =>
   new Promise<HTMLImageElement>((res, rej) => {
     const i = new Image();
     i.decoding = 'async';
-    i.onload = () => res(i);
+    i.onload = () => (i.decode ? i.decode().catch(() => undefined) : Promise.resolve()).then(() => res(i));
     i.onerror = rej;
     i.src = src;
   });
@@ -134,7 +134,7 @@ export function CleanReveal() {
       if (!carMask) return false;
       let band = -1;
       let width = 0.12;
-      let alpha = 0.55;
+      let alpha = 0.3; // brillo del reflejo móvil (suave, sin efecto cromado)
       if (finishing >= 0) {
         // reflejo cinematográfico lento sobre la pintura ya pulida
         const s = (now - finishing) / 2400;
@@ -145,7 +145,7 @@ export function CleanReveal() {
         const e = s < 0.5 ? 2 * s * s : 1 - Math.pow(-2 * s + 2, 2) / 2;
         band = -0.25 + 1.5 * e;
         width = 0.16;
-        alpha = 0.6 * Math.sin(Math.PI * s);
+        alpha = 0.32 * Math.sin(Math.PI * s);
       } else if (now - lastTouch < 3500 && !reduced) {
         band = ((now / 2600) % 1) * 1.6 - 0.3;
       } else return false;
@@ -254,7 +254,8 @@ export function CleanReveal() {
     el.addEventListener('pointercancel', onUp);
     el.addEventListener('pointerleave', onLeave);
 
-    // Vista previa automática: una pasada en "S" sobre el capot
+    // Indicación automática: el anillo recorre el capot en "S" para mostrar el gesto,
+    // pero NO limpia nada (la pintura limpia solo aparece cuando la persona interactúa)
     let previewed = false;
     const preview = () => {
       if (previewed || reduced || finished) return;
@@ -268,7 +269,6 @@ export function CleanReveal() {
       ];
       const start = performance.now();
       const dur = 1700;
-      let prev: [number, number] | null = null;
       const rg = ring.current;
       const step = (now: number) => {
         const t = Math.min(1, (now - start) / dur);
@@ -277,19 +277,14 @@ export function CleanReveal() {
         const k = f - i;
         const x = (pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k) * W;
         const y = (pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k) * H;
-        if (prev) stroke(prev[0], prev[1], x, y, 0.5);
-        prev = [x, y];
-        if (rg) {
+        if (rg && !down) {
           const r = el.getBoundingClientRect();
           rg.style.transform = `translate(${(x / W) * r.width}px, ${(y / H) * r.height}px)`;
           rg.style.width = rg.style.height = `${(brushR() / W) * r.width * 2}px`;
           rg.classList.toggle('on', t < 1);
         }
-        if (t < 1 && !disposed && !down) requestAnimationFrame(step);
-        else {
-          rg?.classList.remove('on');
-          measure(true);
-        }
+        if (t < 1 && !disposed && !down && !finished) requestAnimationFrame(step);
+        else if (!down) rg?.classList.remove('on');
       };
       requestAnimationFrame(step);
     };
@@ -301,7 +296,9 @@ export function CleanReveal() {
     );
     const ready = () => !!dirty;
 
-    Promise.all([loadImg('img/limpieza/dirty.webp'), loadImg('img/limpieza/mask.png')])
+    // Se precargan y decodifican las tres imágenes; la escena recién se muestra
+    // cuando la versión sucia ya está pintada en el canvas (nunca se ve la limpia antes).
+    Promise.all([loadImg('img/limpieza/dirty.webp'), loadImg('img/limpieza/mask.png'), loadImg('img/limpieza/clean.webp')])
       .then(([d, m]) => {
         if (disposed) return;
         dirty = d;
@@ -317,10 +314,13 @@ export function CleanReveal() {
         }
         carCount = Math.max(1, carCount);
         size();
+        draw();
         setReady(true);
         io.observe(el);
       })
-      .catch(() => setReady(true));
+      .catch(() => {
+        // si la versión sucia no carga, la escena queda oculta (sin destello de la limpia)
+      });
 
     const ro = new ResizeObserver(size);
     ro.observe(el);
@@ -356,7 +356,7 @@ export function CleanReveal() {
         aria-label="Simulación interactiva: un auto negro cubierto de polvo y barro que se limpia al deslizar el dedo o el mouse"
         data-hide-bar
       >
-        <img src="img/limpieza/clean.webp" alt="" width={IMG_W} height={IMG_H} loading="lazy" draggable={false} />
+        <img src="img/limpieza/clean.webp" alt="" width={IMG_W} height={IMG_H} decoding="async" draggable={false} />
         <canvas ref={view} aria-hidden="true" />
         <canvas ref={fx} className="clean-fx" aria-hidden="true" />
         <div className="clean-ring" ref={ring} aria-hidden="true" />

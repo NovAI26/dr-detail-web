@@ -783,12 +783,23 @@ a {
   height: 100%;
   display: block;
 }
-.clean-stage canvas {
-  opacity: 0;
-  transition: opacity 0.6s;
+/* la escena completa (limpia + sucia) aparece junta y recién cuando la capa sucia
+   ya está pintada: nunca se ve la versión limpia antes de que la persona la descubra */
+.clean-stage > img,
+.clean-stage > canvas {
+  visibility: hidden;
 }
-.clean-stage.ready canvas {
-  opacity: 1;
+.clean-stage.ready > img,
+.clean-stage.ready > canvas {
+  visibility: visible;
+}
+.clean-stage.ready {
+  animation: clean-in 0.6s ease both;
+}
+@keyframes clean-in {
+  from {
+    opacity: 0;
+  }
 }
 .clean-fx {
   mix-blend-mode: screen;
